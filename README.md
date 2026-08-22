@@ -1,5 +1,7 @@
 # Caretaker
 
+[![tests](https://github.com/kessl/caretaker/actions/workflows/tests.yml/badge.svg)](https://github.com/kessl/caretaker/actions/workflows/tests.yml)
+
 A template for personal software with a resident agent: a small app, plus a
 Claude Code agent that lives on the same machine, runs the app, watches it,
 answers questions about it in Slack, and changes it on request.
