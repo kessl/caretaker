@@ -1,0 +1,10 @@
+[Unit]
+Description=Caretaker placeholder app (replace with your app)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=caretaker
+WorkingDirectory=/home/caretaker/caretaker
+ExecStart=/home/caretaker/.local/bin/uv run caretaker-app

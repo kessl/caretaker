@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+# Bare-repo hook: a root push (the owner deploying) fast-forwards the working
+# tree and restarts services. Local pushes by the agent (user caretaker) only
+# update the bare refs; the working tree already has the commit and agent/
+# changes touch no running service.
+[ "$(id -u)" = "0" ] || exit 0
+unset GIT_DIR GIT_WORK_TREE
+su caretaker -c "git -C /home/caretaker/caretaker fetch deploy && git -C /home/caretaker/caretaker merge --ff-only deploy/main"
+systemctl try-restart caretaker-bot.service
+echo "deployed $(su caretaker -c "git -C /home/caretaker/caretaker rev-parse --short HEAD"), bot try-restarted"

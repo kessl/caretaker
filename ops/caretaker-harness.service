@@ -1,0 +1,6 @@
+[Unit]
+Description=Apply agent restart flags (delayed)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/caretaker-harness-apply

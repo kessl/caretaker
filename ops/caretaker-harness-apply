@@ -1,0 +1,20 @@
+#!/bin/sh
+# Applies restart flags the agent leaves in the repo's .harness/ dir. Runs as root
+# via caretaker-harness.path -> caretaker-harness.service; the live copy is
+# owner-installed at /usr/local/sbin/caretaker-harness-apply (root-owned, NOT
+# agent-writable). The delay lets the agent's in-flight turn finish before its
+# own service restarts. Add a case per long-running service your app has.
+set -e
+HARNESS_DIR=${HARNESS_DIR:-/home/caretaker/caretaker/.harness}
+SYSTEMCTL=${SYSTEMCTL:-systemctl}
+sleep "${DELAY_S:-75}"
+for flag in "$HARNESS_DIR"/restart-*; do
+  [ -e "$flag" ] || continue
+  name=$(basename "$flag")
+  case "$name" in
+    restart-bot) $SYSTEMCTL try-restart caretaker-bot.service ;;
+    *) echo "unknown flag: $name" ;;
+  esac
+  rm -f "$flag"
+  echo "consumed $name"
+done

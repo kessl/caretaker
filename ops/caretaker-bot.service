@@ -1,0 +1,15 @@
+[Unit]
+Description=Caretaker Slack bot (one Claude session per thread)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=caretaker
+WorkingDirectory=/home/caretaker/caretaker
+EnvironmentFile=/home/caretaker/caretaker.env
+ExecStart=/home/caretaker/.local/bin/uv run caretaker-bot
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

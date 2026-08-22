@@ -1,0 +1,8 @@
+[Unit]
+Description=Watch for agent restart flags in .harness/
+
+[Path]
+PathExistsGlob=/home/caretaker/caretaker/.harness/restart-*
+
+[Install]
+WantedBy=multi-user.target

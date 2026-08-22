@@ -1,0 +1,11 @@
+[Unit]
+Description=Caretaker daily dreaming run
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=caretaker
+WorkingDirectory=/home/caretaker/caretaker
+EnvironmentFile=/home/caretaker/caretaker.env
+ExecStart=/home/caretaker/.local/bin/uv run caretaker-dream
