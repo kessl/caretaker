@@ -55,28 +55,17 @@ flowchart LR
 | `src/bot.py` | Slack Socket Mode bot: one Claude session per thread, disk-backed queue with backoff, attachment downloads, `NO_REPLY` / `REACT:` sentinels. |
 | `src/dream.py`, `src/dream_prompt.md` | The nightly self-maintenance run. |
 | `agent/` | The agent's home: its protocol (`CLAUDE.md`), memory, reports. |
-| `ops/` | systemd units, git deploy hook, restart-flag applier, Slack app manifest, env example, [server runbook](ops/README.md). |
+| `ops/` | systemd units, git deploy hook, restart-flag applier, Slack app manifest, env example, [new app checklist](ops/README.md). |
 | `tests/test_bot.py` | Self-check, stdlib only: `python3 tests/test_bot.py`. CI runs it. |
 
 ## Quickstart
 
-1. Server: create the `caretaker` user, install `uv` and the `claude` CLI, run
-   `claude setup-token`, set up the bare repo and deploy hook —
-   [ops/README.md](ops/README.md).
-2. Slack: create an app from [ops/slack-app-manifest.yml](ops/slack-app-manifest.yml),
-   fill `caretaker.env` from the example.
-3. Install the systemd units, enable the timers, start the bot.
-4. @mention the bot. Ask it about the app. Ask it to change something.
-
-## Replacing the placeholder app
-
-`src/app.py` records one number per day. Your real app only needs the same
-three properties: it runs from a timer or service, keeps state where the agent
-can inspect it (a SQLite file works well), and prints to stdout so failures
-land in journald. After swapping it in, update the app section of
-`agent/CLAUDE.md` and step 2 of `src/dream_prompt.md` so the agent knows what
-it is looking after — or tell the agent about the app in Slack and let it
-update those files itself.
+Gather the inputs listed at the top of [ops/README.md](ops/README.md) (SSH
+target, app description, GitHub repo name, Slack tokens, Claude token), then
+open Claude Code in a clone of this repo and say *"set up a new app from
+ops/README.md"*. The checklist covers shaping the app, the server, systemd,
+and a smoke test. When it finishes, @mention the bot, ask it about the app,
+ask it to change something.
 
 ## Costs and risks
 

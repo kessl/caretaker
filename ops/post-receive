@@ -6,6 +6,8 @@ set -e
 # changes touch no running service.
 [ "$(id -u)" = "0" ] || exit 0
 unset GIT_DIR GIT_WORK_TREE
+# root pushes create root-owned object dirs that break the agent's later pushes
+chown -R caretaker:caretaker .
 su caretaker -c "git -C /home/caretaker/caretaker fetch deploy && git -C /home/caretaker/caretaker merge --ff-only deploy/main"
 systemctl try-restart caretaker-bot.service
 echo "deployed $(su caretaker -c "git -C /home/caretaker/caretaker rev-parse --short HEAD"), bot try-restarted"
