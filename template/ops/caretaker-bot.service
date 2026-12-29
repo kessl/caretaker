@@ -4,10 +4,13 @@ Wants=network-online.target
 After=network-online.target
 
 [Service]
+# ready only once Slack is connected; caretaker-update relies on this to roll back
+Type=notify
 User=caretaker
 WorkingDirectory=/home/caretaker/caretaker
+Environment=CARETAKER_ROOT=/home/caretaker/caretaker
 EnvironmentFile=/home/caretaker/caretaker.env
-ExecStart=/home/caretaker/.local/bin/uv run caretaker-bot
+ExecStart=/usr/local/bin/caretaker-bot
 Restart=always
 RestartSec=10
 

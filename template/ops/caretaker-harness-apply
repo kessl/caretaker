@@ -12,7 +12,7 @@ for flag in "$HARNESS_DIR"/restart-*; do
   [ -e "$flag" ] || continue
   name=$(basename "$flag")
   case "$name" in
-    restart-bot) $SYSTEMCTL try-restart caretaker-bot.service ;;
+    restart-app) $SYSTEMCTL try-restart caretaker-app.service ;;
     *) echo "unknown flag: $name" ;;
   esac
   rm -f "$flag"

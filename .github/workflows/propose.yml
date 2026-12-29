@@ -1,0 +1,27 @@
+# An agent pushed a branch with ops/propose: check it again, then open its pull request.
+name: propose
+on:
+  push:
+    branches: ["agent/**"]
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  propose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check for private data, with main's version of the check
+        run: |
+          git show origin/main:ops/propose > "$RUNNER_TEMP/propose"
+          python3 "$RUNNER_TEMP/propose" --check origin/main HEAD
+      - name: Open the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          if [ "$(gh pr list --head "$BRANCH" --state open --json number --jq length)" = 0 ]; then
+            gh pr create --base main --head "$BRANCH" --fill
+          fi
