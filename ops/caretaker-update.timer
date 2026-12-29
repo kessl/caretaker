@@ -1,0 +1,10 @@
+[Unit]
+Description=Update the shared bot hourly
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

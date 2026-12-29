@@ -7,5 +7,6 @@ After=network-online.target
 Type=oneshot
 User=caretaker
 WorkingDirectory=/home/caretaker/caretaker
+Environment=CARETAKER_ROOT=/home/caretaker/caretaker
 EnvironmentFile=/home/caretaker/caretaker.env
-ExecStart=/home/caretaker/.local/bin/uv run caretaker-dream
+ExecStart=/usr/local/bin/caretaker-dream

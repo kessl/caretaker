@@ -31,8 +31,8 @@ Below, `$T` is the SSH target and `$REPO` is `owner/slug`.
 ## 1. Repo
 
 ```sh
-gh repo create $REPO --private --template kessl/caretaker --clone
-cd slug
+gh repo create $REPO --private --clone && cd slug
+cp -R ../caretaker/template/. .
 ```
 
 Work in this clone from here on.
@@ -46,16 +46,15 @@ stdout so failures land in journald. Edit:
 - `src/app.py` — the app (add dependencies to `pyproject.toml`, `uv lock`).
 - `ops/caretaker-app.service` / `.timer` — description and `OnCalendar`.
   Long-running app: drop the timer, make the service `Restart=always` with
-  `[Install] WantedBy=multi-user.target`, add a `restart-app) $SYSTEMCTL
-  try-restart caretaker-app.service ;;` case to `caretaker-harness-apply`
-  and a matching `try-restart` line to `post-receive`.
+  `[Install] WantedBy=multi-user.target`, and add
+  `systemctl try-restart caretaker-app.service` to `post-receive`.
 - `agent/CLAUDE.md` — the "The app (read paths)" section.
-- `src/dream_prompt.md` — step 2 (what to review nightly).
-- `README.md` — title and first paragraph.
+- `agent/dream.md` — step 2 (what to review nightly).
+- `README.md` — what the app is.
 - A stdlib test for the app logic in `tests/`.
 
 ```sh
-python3 tests/test_bot.py   # plus the app's test
+python3 tests/test_app.py
 git add -A && git commit -m "<slug>: initial app" && git push origin main
 ```
 
@@ -88,7 +87,7 @@ ssh $T 'install -m 755 /home/caretaker/caretaker/ops/post-receive /srv/git/caret
 ```
 
 From then on `git push server main` from the laptop deploys: the hook
-fast-forwards the working tree and restarts the bot. The agent's own pushes
+fast-forwards the working tree. The agent's own pushes
 only update the bare refs — its changes are already in the working tree.
 
 ## 5. Deploy key (agent pushes to GitHub)
@@ -117,7 +116,39 @@ ANTHROPIC_MODEL=claude-opus-5
 EOF
 ```
 
-## 7. systemd
+## 7. The shared bot
+
+From a clone of `kessl/caretaker`. `uv` is installed again for root, because root must
+not run the copy in the agent's home.
+
+```sh
+ssh $T 'curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR=/usr/local/bin UV_NO_MODIFY_PATH=1 sh'
+scp ops/caretaker-update $T:/usr/local/sbin/
+scp ops/caretaker-update.service ops/caretaker-update.timer $T:/etc/systemd/system/
+ssh $T <<'EOF'
+chown root:root /usr/local/sbin/caretaker-update && chmod 755 /usr/local/sbin/caretaker-update
+/usr/local/sbin/caretaker-update --no-restart
+for c in bot post dream cost; do ln -sfn /opt/caretaker/current/.venv/bin/caretaker-$c /usr/local/bin/caretaker-$c; done
+EOF
+```
+
+Edit the paths in `caretaker-update.service` if the app differs from the defaults.
+
+So the agent can propose changes, give it its own clone and a deploy key for the bot
+repository. The key can push branches, not `main`:
+
+```sh
+ssh $T su - caretaker <<'EOF'
+ssh-keygen -t ed25519 -N '' -f ~/.ssh/bot-src -C bot-src
+printf 'Host bot-src\n  HostName github.com\n  User git\n  IdentityFile ~/.ssh/bot-src\n  IdentitiesOnly yes\n' >> ~/.ssh/config
+chmod 600 ~/.ssh/config
+git clone https://github.com/kessl/caretaker ~/bot-src
+git -C ~/bot-src remote set-url --push origin bot-src:kessl/caretaker.git
+EOF
+ssh $T cat /home/caretaker/.ssh/bot-src.pub | gh repo deploy-key add - --allow-write -t <slug> -R kessl/caretaker
+```
+
+## 8. systemd
 
 ```sh
 ssh $T <<'EOF'
@@ -125,7 +156,7 @@ cd /home/caretaker/caretaker
 cp ops/caretaker-*.service ops/caretaker-*.timer ops/caretaker-harness.path /etc/systemd/system/
 install -m 755 ops/caretaker-harness-apply /usr/local/sbin/
 systemctl daemon-reload
-systemctl enable --now caretaker-app.timer caretaker-dream.timer caretaker-bot.service caretaker-harness.path
+systemctl enable --now caretaker-app.timer caretaker-dream.timer caretaker-bot.service caretaker-harness.path caretaker-update.timer
 EOF
 ```
 
@@ -133,22 +164,25 @@ EOF
 `caretaker-harness-apply` must stay root-owned and NOT writable by `caretaker`:
 root executes it on the agent's restart-flag requests.
 
-## 8. Smoke test
+## 9. Smoke test
 
 ```sh
 ssh $T 'systemctl start caretaker-app; journalctl -u caretaker-app -n 20 --no-pager'
 ssh $T 'systemctl is-active caretaker-bot; journalctl -u caretaker-bot -n 5 --no-pager'
 ssh $T su - caretaker <<'EOF'
 cd ~/caretaker && set -a && . ~/caretaker.env && set +a
-~/.local/bin/uv run caretaker-post "online"
+caretaker-post "online"
 git push origin main
 EOF
 ```
 
-Then ask the user to @mention the bot in the channel and confirm it replies.
-Finally check the restart path:
-`ssh $T "su caretaker -c 'mkdir -p ~/caretaker/.harness && touch ~/caretaker/.harness/restart-bot'"`
-— the bot should restart ~75 s later (`journalctl -u caretaker-harness`).
+Then ask the user to write in the channel and confirm the bot replies.
+
+## Updating and rolling back
+
+Servers update hourly. For an urgent fix: `ssh $T systemctl start caretaker-update`.
+Logs: `journalctl -u caretaker-update`. To undo a bad version, merge a revert. A version
+that failed to start is listed in `/opt/caretaker/bad`; delete the line to retry it.
 
 ## Renewals (~yearly)
 

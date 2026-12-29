@@ -21,7 +21,7 @@ forgets. A caretaker is resident. Residency means four things:
   nightly "dreaming" run: review the week's data and conversations, maintain
   memory, decide whether anything is worth telling you.
 - **An inbox.** A Slack bot maps each thread to a persistent `claude -p`
-  session. @mention or DM it to start one; replies in the thread resume it.
+  session. Any message in its channels starts one; replies in the thread resume it.
   Screenshots and files come along as attachments the session can read.
 - **Memory.** `agent/MEMORY.md` is appended to every session's system prompt
   and rewritten each night. Operational knowledge — the quirks of your data,
@@ -30,20 +30,25 @@ forgets. A caretaker is resident. Residency means four things:
   anomaly, a milestone) and stays silent otherwise. Sundays it writes a weekly
   report.
 
-The agent may edit the whole repository, including its own runtime, under a
-protocol: tests pass → commit → push → touch a restart flag. A root-owned
-watcher applies the flags ~75 s later, so restarts happen outside the agent's
-own process and a live turn can finish first.
+The agent may edit its app's repository under a protocol: tests pass → commit →
+push → touch a restart flag. A root-owned watcher applies the flags ~75 s later, so
+a live turn can finish first.
+
+The bot itself is shared. It lives in this repository, runs from a root-owned copy in
+`/opt/caretaker`, and every server updates to the newest tested `main` within about an
+hour. If a version does not start, the server goes back to the previous one. Agents
+propose changes as pull requests; only the owner merges. This repository is public
+and holds code only: each agent's memory and data stay in its own app's repository.
 
 ```mermaid
 flowchart LR
-    you([you]) <-- "Slack thread" --> bot["bot.py<br/>(one claude -p session per thread)"]
+    you([you]) <-- "Slack thread" --> bot["shared bot<br/>(one claude -p session per thread)"]
     apptimer["app timer"] --> app["your app"]
     dreamtimer["dream timer<br/>(nightly)"] --> session
     bot --> session["agent session<br/>cwd agent/, MEMORY.md in system prompt"]
     app --> data[("data/ + logs/")]
     session -- "reads" --> data
-    session -- "edits, commits, pushes" --> repo["the repo<br/>(app, agent/, its own runtime)"]
+    session -- "edits, commits, pushes" --> repo["the app's repo<br/>(app, agent/)"]
     session -- "touches .harness/restart-*" --> watcher["root watcher<br/>(applies restarts, not agent-writable)"]
 ```
 
@@ -51,12 +56,17 @@ flowchart LR
 
 | Path | Purpose |
 |------|---------|
-| `src/app.py` | Placeholder app (records free disk space to SQLite). Replace with yours. |
-| `src/bot.py` | Slack Socket Mode bot: one Claude session per thread, disk-backed queue with backoff, attachment downloads, `NO_REPLY` / `REACT:` sentinels. |
-| `src/dream.py`, `src/dream_prompt.md` | The nightly self-maintenance run. |
-| `agent/` | The agent's home: its protocol (`CLAUDE.md`), memory, reports. |
-| `ops/` | systemd units, git deploy hook, restart-flag applier, Slack app manifest, env example, [new app checklist](ops/README.md). |
-| `tests/test_bot.py` | Self-check, stdlib only: `python3 tests/test_bot.py`. CI runs it. |
+| `src/caretaker/bot.py` | Slack Socket Mode bot: one Claude session per thread, disk-backed queue with backoff, attachments, voice transcripts, `NO_REPLY` / `REACT:`. |
+| `src/caretaker/dream.py` | The nightly run. The prompt is the app's own `agent/dream.md`. |
+| `src/caretaker/costs.py` | What each reply cost, from OpenRouter; shown under it. |
+| `src/caretaker/AGENT.md` | General instructions given to every agent. |
+| `ops/caretaker-update` | Hourly updater with rollback, plus its systemd units. |
+| `ops/propose` | How an agent proposes a change: tests, private-data check, pull request. |
+| `template/` | A starter app: placeholder job, `agent/` home, systemd units, deploy hook. |
+| `tests/` | Self-checks, stdlib only: `python3 tests/test_bot.py`, and so on. CI runs them. |
+
+Settings are environment variables in the app's systemd units: `CARETAKER_ROOT` (the
+app's repo), `AGENT_DIR` (default `agent`), `CARETAKER_ENV_FILE`, `CLAUDE_TIMEOUT_S`.
 
 ## Quickstart
 
@@ -74,13 +84,15 @@ ask it to change something.
   container. The off-limits list in its protocol is convention plus file
   permissions; the pieces that must hold no matter what (deploy hook, restart
   applier) are root-owned, and secrets live in an env file outside the repo.
-- If the agent breaks `src/bot.py`, it crash-loops and goes silent, and the
-  dream run shares the module — recovery is a push from your machine. The
-  protocol warns it; the warning has held so far.
+- A merge here runs on every server within about an hour. The updater requires passing
+  tests and undoes a version that cannot connect to Slack, but a bug that only shows
+  while answering needs a revert. Protect the account that can merge.
+- `ops/propose` refuses changes that look like they contain private data. It is a
+  safety net, not a guarantee: a pushed branch is public at once.
 - Claude usage: a subscription token from `claude setup-token` covers chat and
   the nightly run. That token expires roughly yearly and must be regenerated.
 - Slack is the only chat surface here. The transport is confined to
-  `src/bot.py`; porting to another chat system means reimplementing one file.
+  `src/caretaker/bot.py`; porting to another chat system means reimplementing one file.
 
 ## Lineage
 

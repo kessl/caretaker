@@ -1,21 +1,21 @@
 [project]
 name = "caretaker"
-version = "0.1.0"
-description = "A resident Claude Code agent that runs, watches, and evolves a small personal app"
+version = "0.2.0"
+description = "Slack bot and nightly run for resident Claude Code agents"
 requires-python = ">=3.12"
 dependencies = [
     "slack-sdk>=3.33",
 ]
 
 [project.scripts]
-caretaker-app = "src.app:main"
-caretaker-bot = "src.bot:main"
-caretaker-post = "src.bot:post_main"
-caretaker-dream = "src.dream:main"
+caretaker-bot = "caretaker.bot:main"
+caretaker-post = "caretaker.bot:post_main"
+caretaker-dream = "caretaker.dream:main"
+caretaker-cost = "caretaker.costs:main"
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src"]
+packages = ["src/caretaker"]

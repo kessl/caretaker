@@ -17,5 +17,5 @@ Work through these in order:
 6. Commit and push your changes (memory, reports, any instruction edits) following the
    committing rules in your CLAUDE.md.
 
-To post to Slack, pipe text to `~/.local/bin/uv run caretaker-post` (stdin, or
+To post to Slack, pipe text to `caretaker-post` (stdin, or
 a single argument). Keep posts tight; no filler.
