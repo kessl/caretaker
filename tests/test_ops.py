@@ -3,6 +3,7 @@ Run: python3 tests/test_ops.py (the updater part needs Linux tools and is skippe
 
 import importlib.machinery
 import importlib.util
+import json
 import os
 import shutil
 import subprocess
@@ -92,6 +93,15 @@ assert git(clone, "log", "-1", "--format=%an %ae") == "caretaker-agent agent@exa
 (clone / "tests" / "test_x.py").write_text("print('best')\n")  # the same topic updates it
 assert run_propose("better-check", "Print the best").returncode == 0
 assert git(clone, "rev-list", "--count", "origin/main..HEAD") == "1"
+
+# --- managed settings: whole PDFs are refused, page images and other files are not ------
+hook = json.loads((REPO / "ops" / "managed-settings.json").read_text())
+command = hook["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+for tool_input, code in [({"file_path": "/a/X.PDF"}, 2), ({"file_path": "/a/x.pdf", "pages": "1-5"}, 0),
+                         ({"file_path": "/a/x.png"}, 0)]:
+    ran = subprocess.run(["sh", "-c", command], input=json.dumps({"tool_input": tool_input}),
+                         capture_output=True, text=True)
+    assert ran.returncode == code, (tool_input, ran)
 
 # --- template: the restart flags are applied and consumed ------------------------------
 harness = tmp / "harness"

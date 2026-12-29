@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Read",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -c 'import json,sys; i=json.load(sys.stdin)[\"tool_input\"]; p=str(i.get(\"file_path\",\"\")).lower().endswith(\".pdf\") and not i.get(\"pages\"); p and print(\"Read PDFs as page images: call Read again with the pages parameter, e.g. pages: 1-5.\", file=sys.stderr); sys.exit(2 if p else 0)'"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -132,6 +132,15 @@ for c in bot post dream cost; do ln -sfn /opt/caretaker/current/.venv/bin/careta
 EOF
 ```
 
+On OpenRouter with a model that takes no files, a whole PDF goes to a separate OCR
+service that zero-data-retention routing does not cover. This makes every session read
+PDFs as page images instead:
+
+```sh
+ssh $T 'apt-get install -y poppler-utils && mkdir -p /etc/claude-code'
+scp ops/managed-settings.json $T:/etc/claude-code/managed-settings.json
+```
+
 Edit the paths in `caretaker-update.service` if the app differs from the defaults.
 
 So the agent can propose changes, give it its own clone and a deploy key for the bot
