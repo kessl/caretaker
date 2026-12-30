@@ -1,12 +1,9 @@
 """Per-turn LLM spend, exact from OpenRouter's generation endpoint.
 
-Why the generation endpoint and not the model-list price: OpenRouter is a
-router, and with ZDR strict every call is pinned to one provider (Modal) whose
-rates are ~12x the listing's cheapest endpoint — measured 2026-12-28, the model
-page says $0.02/M prompt while the billed `usage` matches $0.25/M prompt,
-$1.00/M completion, $0.005/M cache-read exactly across 29 calls. So the billed
-number comes per generation, looked up by the `requestId` the CLI writes on
-each assistant row (`gen-...`); transcript tokens price a fallback only.
+Why the generation endpoint and not the model-list price: OpenRouter is a router, and
+the price depends on the provider and endpoint each call lands on. So the billed number
+comes per generation, looked up by the `requestId` the CLI writes on each assistant row
+(`gen-...`); transcript tokens price a fallback only.
 
 Each session is one Claude Code transcript under
 ~/.claude/projects/<cwd-slug>/<session-id>.jsonl. Rows repeat a message once
@@ -29,8 +26,8 @@ PROJECTS_DIR = Path.home() / ".claude" / "projects"
 COST_LOG = LOGS / "llm-cost.jsonl"
 GEN_URL = "https://openrouter.ai/api/v1/generation?id={}"
 GEN_TIMEOUT_S = 8
-# fallback only: measured Modal rates for the pinned ZDR provider, $/token
-FALLBACK_RATES = {"prompt": 2.5e-7, "completion": 1.0e-6, "cache_read": 5.0e-9}
+# fallback only: billed by Modal's normal endpoint (model name ending in :floor), $/token
+FALLBACK_RATES = {"prompt": 1.25e-7, "completion": 5.0e-7, "cache_read": 2.5e-9}
 
 
 def _epoch(value):
