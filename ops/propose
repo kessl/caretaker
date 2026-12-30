@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Propose a change to the shared bot: test it, check it holds no private data, push it
-to its own branch. A workflow then opens the pull request; only the owner merges.
+to its own branch, and print the link where the owner opens and merges the pull request.
 
     ops/propose <topic> "<what changes and why>"
     ops/propose --check <base> [<commit>]      only check, as CI does
@@ -109,8 +109,8 @@ def main(argv):
     git("-c", "user.name=caretaker-agent", "-c", "user.email=agent@example.com",
         "commit", "-q", "-m", message)
     git("push", "-q", "--force", "origin", f"HEAD:refs/heads/agent/{topic}")
-    print(f"Pushed. The pull request appears in a minute at "
-          f"https://github.com/kessl/caretaker/pulls (branch agent/{topic}).")
+    print("Pushed. Give the user this link to review it and open the pull request:\n"
+          f"https://github.com/kessl/caretaker/compare/main...agent/{topic}?expand=1")
 
 
 if __name__ == "__main__":

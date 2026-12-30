@@ -1,11 +1,11 @@
-# An agent pushed a branch with ops/propose: check it again, then open its pull request.
+# An agent pushed a branch with ops/propose: check it again.
+# It cannot open the pull request: the setting for that also lets workflows approve one.
 name: propose
 on:
   push:
     branches: ["agent/**"]
 permissions:
   contents: read
-  pull-requests: write
 jobs:
   propose:
     runs-on: ubuntu-latest
@@ -17,11 +17,3 @@ jobs:
         run: |
           git show origin/main:ops/propose > "$RUNNER_TEMP/propose"
           python3 "$RUNNER_TEMP/propose" --check origin/main HEAD
-      - name: Open the pull request
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BRANCH: ${{ github.ref_name }}
-        run: |
-          if [ "$(gh pr list --head "$BRANCH" --state open --json number --jq length)" = 0 ]; then
-            gh pr create --base main --head "$BRANCH" --fill
-          fi

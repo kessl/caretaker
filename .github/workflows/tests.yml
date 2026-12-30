@@ -11,4 +11,13 @@ jobs:
         with:
           python-version: "3.12"
       - run: for t in tests/test_*.py; do echo "== $t"; python3 "$t" || exit 1; done
-      - run: pip install -q uv && uv sync -q --frozen --no-dev --no-editable && .venv/bin/python -c "import caretaker.bot, caretaker.dream, slack_sdk"
+      - run: pip install -q uv && uv --version
+      - name: Build this version the way a server does, as root
+        run: |
+          sudo git config --system --add safe.directory '*'
+          git clone -q --bare . "$RUNNER_TEMP/repo.git"
+          git -C "$RUNNER_TEMP/repo.git" update-ref refs/heads/main HEAD
+          sudo env REPO="$RUNNER_TEMP/repo.git" UV="$(command -v uv)" TESTS_PASSED=true ops/caretaker-update --no-restart
+          test -z "$(find /opt/caretaker ! -user root -o -perm /022 ! -type l)"
+          /opt/caretaker/current/.venv/bin/caretaker-cost --help
+          /opt/caretaker/current/.venv/bin/python -c "import caretaker.bot, caretaker.dream, slack_sdk"

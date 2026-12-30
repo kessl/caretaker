@@ -14,7 +14,7 @@ caretaker-dream = "caretaker.dream:main"
 caretaker-cost = "caretaker.costs:main"
 
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling==1.33.0"]  # servers never build it: see ops/caretaker-update
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]

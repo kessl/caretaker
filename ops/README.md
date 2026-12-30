@@ -189,8 +189,9 @@ Then ask the user to write in the channel and confirm the bot replies.
 
 ## Updating and rolling back
 
-Servers update hourly. For an urgent fix: `ssh $T systemctl start caretaker-update`.
-Logs: `journalctl -u caretaker-update`. To undo a bad version, merge a revert. A version
+Servers update hourly and post a link to the changes. For an urgent fix: `ssh $T systemctl start caretaker-update`.
+Logs: `journalctl -u caretaker-update`. The updater itself is not updated: after changing
+`ops/caretaker-update`, copy it to each server as in step 7. To undo a bad version, merge a revert. A version
 that failed to start is listed in `/opt/caretaker/bad`; delete the line to retry it.
 
 ## Renewals (~yearly)
