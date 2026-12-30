@@ -15,10 +15,10 @@ jobs:
       - name: Build this version the way a server does, as root
         run: |
           sudo git config --system --add safe.directory '*'
-          sudo git clone -q --bare . /srv/repo.git  # not in /home: "nobody" cannot read that
+          sudo git clone -q --bare . /srv/repo.git  # /srv: "nobody" cannot read /home, and /opt is open to all here
           sudo git -C /srv/repo.git update-ref refs/heads/main HEAD
-          sudo env REPO=/srv/repo.git UV="$(command -v uv)" TESTS_PASSED=true ops/caretaker-update --no-restart
-          find /opt/caretaker \( ! -user root -o -perm /022 ! -type l \) -ls | tee "$RUNNER_TEMP/loose"
+          sudo env BASE=/srv/caretaker REPO=/srv/repo.git UV="$(command -v uv)" TESTS_PASSED=true ops/caretaker-update --no-restart
+          find /srv/caretaker \( ! -user root -o -perm /022 ! -type l \) -ls | tee "$RUNNER_TEMP/loose"
           test ! -s "$RUNNER_TEMP/loose"
-          /opt/caretaker/current/.venv/bin/caretaker-cost --help
-          /opt/caretaker/current/.venv/bin/python -c "import caretaker.bot, caretaker.dream, slack_sdk"
+          /srv/caretaker/current/.venv/bin/caretaker-cost --help
+          /srv/caretaker/current/.venv/bin/python -c "import caretaker.bot, caretaker.dream, slack_sdk"
