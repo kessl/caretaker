@@ -18,6 +18,7 @@ jobs:
           sudo git clone -q --bare . /srv/repo.git  # not in /home: "nobody" cannot read that
           sudo git -C /srv/repo.git update-ref refs/heads/main HEAD
           sudo env REPO=/srv/repo.git UV="$(command -v uv)" TESTS_PASSED=true ops/caretaker-update --no-restart
-          test -z "$(find /opt/caretaker ! -user root -o -perm /022 ! -type l)"
+          find /opt/caretaker \( ! -user root -o -perm /022 ! -type l \) -ls | tee "$RUNNER_TEMP/loose"
+          test ! -s "$RUNNER_TEMP/loose"
           /opt/caretaker/current/.venv/bin/caretaker-cost --help
           /opt/caretaker/current/.venv/bin/python -c "import caretaker.bot, caretaker.dream, slack_sdk"

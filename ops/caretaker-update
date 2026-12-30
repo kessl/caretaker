@@ -6,6 +6,7 @@
 #   caretaker-update              update, restart the bot, roll back if it won't start
 #   caretaker-update --no-restart only build and select the version (first install)
 set -eu
+umask 022
 REPO=${REPO:-https://github.com/kessl/caretaker}
 BASE=${BASE:-/opt/caretaker}
 PYTHON=${PYTHON:-/usr/bin/python3}
