@@ -84,6 +84,7 @@ notify() {  # best effort, as the agent's user; sent by the old version, not the
 }
 
 mkdir -p "$BASE/releases"
+cd "$BASE"  # the builder may not be able to read the folder this was started from
 exec 9> "$BASE/lock"
 flock -n 9 || { echo "another update is running"; exit 0; }
 
@@ -95,7 +96,7 @@ if grep -qx "$new" "$BASE/bad" 2>/dev/null; then echo "$new failed here before, 
 tests_passed "$new" || { echo "$new: tests not passed (yet)"; exit 0; }
 
 release=$BASE/releases/$new
-if [ ! -e "$release/.built" ]; then build; fi  # not `|| build`: that would ignore errors inside it
+if [ ! -e "$release/.built" ]; then build; fi
 
 if [ "${1:-}" = --no-restart ]; then
   select_release "$new"; echo "installed $new"; exit 0
