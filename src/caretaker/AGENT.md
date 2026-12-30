@@ -40,9 +40,10 @@ The bot is shared by several apps and lives in a *public* repository, cloned at
 `~/bot-src`. The running copy is read-only. To change it:
 
 1. In `~/bot-src`: `git fetch && git checkout --detach origin/main`, then edit and add a test.
-2. `ops/propose <topic> "<what changes and why>"` tests it, checks it and opens a pull
-   request. Run it again with the same topic to update that pull request.
-3. Tell the user. Once they merge it, every app updates within about an hour.
+2. `ops/propose <topic> "<what changes and why>"` tests it, checks it, pushes it
+   and prints a link. Run it again with the same topic to update it.
+3. Give the user that link: they open the pull request there and merge it. Every app
+   then updates within about an hour.
 
 Never push there any other way. Never put data in it: no memories, reports, logs,
 messages, names, amounts, addresses, IDs, hostnames or real examples, in code, tests or

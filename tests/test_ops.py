@@ -88,6 +88,7 @@ assert branches() == ["main"], "a refused change must not be pushed"
 (clone / "tests" / "test_x.py").write_text("print('better')\n")
 done = run_propose("better-check", "Print something better")
 assert done.returncode == 0, done.stderr
+assert "compare/main...agent/better-check" in done.stdout
 assert branches() == ["agent/better-check", "main"]
 assert git(clone, "log", "-1", "--format=%an %ae") == "caretaker-agent agent@example.com"
 (clone / "tests" / "test_x.py").write_text("print('best')\n")  # the same topic updates it
@@ -122,6 +123,13 @@ if not shutil.which("flock"):
 
 bot_repo, base = tmp / "bot", tmp / "opt"
 git(tmp, "init", "-q", "-b", "main", str(bot_repo))
+(bot_repo / "pyproject.toml").write_text('[project]\nname = "x"\n[project.scripts]\nsay = "hello:main"\n')
+(bot_repo / "src").mkdir()
+(bot_repo / "src" / "hello.py").write_text("def main():\n    print('hello')\n")
+# stands in for `uv sync --directory <release> ...`
+fake_uv = script(tmp / "uv", f"""echo "$@" > {tmp}/uv-args
+{sys.executable} -m venv --without-pip "$4/.venv"
+""")
 
 
 def release(text):
@@ -149,7 +157,7 @@ def update(*args, passed="true", **extra):
         calls.unlink()
     done = subprocess.run(
         [str(REPO / "ops" / "caretaker-update"), *args], capture_output=True, text=True,
-        env={**os.environ, "REPO": str(bot_repo), "BASE": str(base), "UV": "true",
+        env={**os.environ, "REPO": str(bot_repo), "BASE": str(base), "UV": fake_uv,
              "PYTHON": sys.executable, "SYSTEMCTL": fake_systemctl, "BOT_UNIT": "bot",
              "BUSY_UNITS": "dream", "QUEUE": str(queue), "SETTLE_S": "0", "POLL_S": "1",
              "TESTS_PASSED": passed, "WAIT_S": "2",
@@ -164,13 +172,20 @@ def current():
 first = release("one")
 done, log = update("--no-restart")
 assert done.returncode == 0 and current() == first and log == "", (done, log)
+assert {"--no-build", "--frozen"} <= set((tmp / "uv-args").read_text().split()), "no build scripts"
+said = subprocess.run([str(base / "current/.venv/bin/say")], capture_output=True, text=True)
+assert said.stdout == "hello\n", said
 assert update()[1] == "", "nothing new: nothing restarted"
+assert not posts.exists()
 
 second = release("two")
 assert "tests not passed" in update(passed="false")[0].stdout and current() == first
+done, log = update(UV="false")
+assert done.returncode != 0 and log == "" and current() == first, "a failed download changes nothing"
 done, log = update()
 assert done.returncode == 0 and current() == second and "restart bot" in log, done
 assert (base / "releases" / first).exists(), "the previous version stays for a rollback"
+assert f"compare/{first[:7]}...{second[:7]}" in posts.read_text(), "every update is announced"
 
 # a version that does not start: back to the old one, say so, never try it again
 broken = release("broken")

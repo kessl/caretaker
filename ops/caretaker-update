@@ -6,6 +6,7 @@
 #   caretaker-update              update, restart the bot, roll back if it won't start
 #   caretaker-update --no-restart only build and select the version (first install)
 set -eu
+umask 022
 REPO=${REPO:-https://github.com/kessl/caretaker}
 BASE=${BASE:-/opt/caretaker}
 PYTHON=${PYTHON:-/usr/bin/python3}
@@ -14,7 +15,6 @@ SYSTEMCTL=${SYSTEMCTL:-systemctl}
 WAIT_S=${WAIT_S:-1800}        # how long to wait for an idle bot
 POLL_S=${POLL_S:-30}
 SETTLE_S=${SETTLE_S:-20}
-export UV_PYTHON_DOWNLOADS=never
 
 tests_passed() {  # sha -> did GitHub's "tests" check pass?
   curl -fsS "https://api.github.com/repos/${REPO#https://github.com/}/commits/$1/check-runs" |
@@ -42,14 +42,50 @@ restart_bot() {  # Type=notify: a restart succeeds only once Slack is connected
   $SYSTEMCTL restart "$BOT_UNIT" && sleep "$SETTLE_S" && $SYSTEMCTL is-active --quiet "$BOT_UNIT"
 }
 
-notify() {  # best effort, as the agent's user
+# Root never runs downloaded code: this works as "nobody", and installs only ready-made
+# packages whose hashes are in uv.lock (--no-build), so no package's build script runs.
+as_builder() {
+  set -- env -i PATH=/usr/local/bin:/usr/bin:/bin HOME="$release" UV_CACHE_DIR="$release/.uv-cache" \
+    UV_PYTHON_DOWNLOADS=never UV_LINK_MODE=copy "$@"
+  if [ "$(id -u)" = 0 ]; then set -- setpriv --reuid=nobody --regid=nogroup --clear-groups "$@"; fi
+  "$@"
+}
+
+build() {
+  rm -rf "$release"
+  mkdir "$release"
+  [ "$(id -u)" != 0 ] || chown nobody:nogroup "$release"
+  as_builder git clone -q "$REPO" "$release"
+  as_builder git -C "$release" checkout -q --detach "$new"
+  as_builder "$UV" sync -q --directory "$release" --frozen --no-dev --no-build --no-install-project --python "$PYTHON"
+  # link in the source and write its commands, instead of building it as a package
+  as_builder "$PYTHON" -I -c '
+import sys, tomllib
+from pathlib import Path
+root = Path(sys.argv[1])
+[site] = root.glob(".venv/lib/python*/site-packages")
+(site / "caretaker.pth").write_text(f"{root}/src\n")
+for name, target in tomllib.loads((root / "pyproject.toml").read_text())["project"]["scripts"].items():
+    module, function = target.split(":")
+    command = root / ".venv/bin" / name
+    command.write_text(f"#!{root}/.venv/bin/python\nimport sys\nfrom {module} import {function}\nsys.exit({function}())\n")
+    command.chmod(0o755)
+' "$release"
+  rm -rf "$release/.uv-cache"
+  if [ "$(id -u)" = 0 ]; then chown -R root:root "$release"; fi
+  chmod -R go-w "$release"
+  touch "$release/.built"
+}
+
+notify() {  # best effort, as the agent's user; sent by the old version, not the one it reports on
   if [ -n "${NOTIFY:-}" ]; then "$NOTIFY" "$1"; return; fi
   systemd-run --quiet --wait --collect -p User="$AGENT_USER" -p EnvironmentFile="$ENV_FILE" \
     -p WorkingDirectory="$APP_ROOT" -E CARETAKER_ROOT="$APP_ROOT" \
-    "$BASE/current/.venv/bin/caretaker-post" "$1" || echo "could not post the notice"
+    "$BASE/releases/$old/.venv/bin/caretaker-post" "$1" || echo "could not post the notice"
 }
 
 mkdir -p "$BASE/releases"
+cd "$BASE"  # the builder may not be able to read the folder this was started from
 exec 9> "$BASE/lock"
 flock -n 9 || { echo "another update is running"; exit 0; }
 
@@ -61,13 +97,7 @@ if grep -qx "$new" "$BASE/bad" 2>/dev/null; then echo "$new failed here before, 
 tests_passed "$new" || { echo "$new: tests not passed (yet)"; exit 0; }
 
 release=$BASE/releases/$new
-if [ ! -e "$release/.built" ]; then
-  rm -rf "$release"
-  git clone -q "$REPO" "$release"
-  git -C "$release" checkout -q --detach "$new"
-  (cd "$release" && "$UV" sync -q --frozen --no-dev --no-editable --python "$PYTHON")
-  touch "$release/.built"
-fi
+if [ ! -e "$release/.built" ]; then build; fi
 
 if [ "${1:-}" = --no-restart ]; then
   select_release "$new"; echo "installed $new"; exit 0
@@ -79,6 +109,7 @@ while busy && [ "$waited" -lt "$WAIT_S" ]; do sleep "$POLL_S"; waited=$((waited 
 select_release "$new"
 if restart_bot; then
   echo "updated ${old:-nothing} -> $new"
+  [ -z "$old" ] || notify "Bot updated. What changed: $REPO/compare/$(echo "$old" | cut -c1-7)...$(echo "$new" | cut -c1-7)"
   for dir in "$BASE"/releases/*; do
     case $(basename "$dir") in "$new"|"$old") ;; *) rm -rf "$dir" ;; esac
   done

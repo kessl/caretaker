@@ -61,7 +61,7 @@ flowchart LR
 | `src/caretaker/costs.py` | What each reply cost, from OpenRouter; shown under it. |
 | `src/caretaker/AGENT.md` | General instructions given to every agent. |
 | `ops/caretaker-update` | Hourly updater with rollback, plus its systemd units. |
-| `ops/propose` | How an agent proposes a change: tests, private-data check, pull request. |
+| `ops/propose` | How an agent proposes a change: tests, private-data check, a link to open the pull request. |
 | `template/` | A starter app: placeholder job, `agent/` home, systemd units, deploy hook. |
 | `tests/` | Self-checks, stdlib only: `python3 tests/test_bot.py`, and so on. CI runs them. |
 
@@ -80,7 +80,7 @@ ask it to change something.
 ## Updates
 
 Updates arrive hourly: `ops/caretaker-update.timer` moves each server to the newest
-tested `main` and restarts the bot.
+tested `main`, restarts the bot and posts a link to what changed.
 
 ## Costs and risks
 
