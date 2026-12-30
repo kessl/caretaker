@@ -77,6 +77,11 @@ ops/README.md"*. The checklist covers shaping the app, the server, systemd,
 and a smoke test. When it finishes, @mention the bot, ask it about the app,
 ask it to change something.
 
+## Updates
+
+Updates arrive hourly: `ops/caretaker-update.timer` moves each server to the newest
+tested `main` and restarts the bot.
+
 ## Costs and risks
 
 - The agent runs `claude -p --permission-mode bypassPermissions` as its own
